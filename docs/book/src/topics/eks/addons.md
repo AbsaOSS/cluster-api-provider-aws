@@ -42,6 +42,12 @@ clusterctl generate cluster my-cluster --kubernetes-version v1.18.0 --flavor eks
 
 ## Updating Addons
 
+When resolving `version: latest`, CAPA normalizes the control plane's Kubernetes
+version to the major.minor format required by EKS `DescribeAddonVersions`.
+For example, `v1.35.3` is queried as `1.35`; the control-plane spec is not changed.
+An unspecified version remains unspecified, while an invalid version fails
+reconciliation before the AWS lookup.
+
 To update the version of an addon you need to edit the `AWSManagedControlPlane` instance and update the version of the addon you want to update. Using the example from the previous section we would do:
 
 ```yaml

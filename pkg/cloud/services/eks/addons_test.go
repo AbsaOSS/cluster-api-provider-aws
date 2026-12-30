@@ -232,3 +232,68 @@ func TestUpdateAddonTagsWithLatestVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestAddonLookupNormalizesKubernetesVersion(t *testing.T) {
+	const minorVersion = "1.35"
+	tests := []struct {
+		name     string
+		version  *string
+		expected *string
+		wantErr  bool
+	}{
+		{name: "prefixed patch version", version: aws.String("v1.35.3"), expected: aws.String(minorVersion)},
+		{name: "patch version", version: aws.String("1.35.3"), expected: aws.String(minorVersion)},
+		{name: "minor version", version: aws.String(minorVersion), expected: aws.String(minorVersion)},
+		{name: "prefixed minor version", version: aws.String("v1.35"), expected: aws.String(minorVersion)},
+		{name: "unspecified version"},
+		{name: "invalid version", version: aws.String("invalid"), wantErr: true},
+		{name: "empty version", version: aws.String(""), wantErr: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewWithT(t)
+			mockControl := gomock.NewController(t)
+			defer mockControl.Finish()
+			eksMock := mock_eksiface.NewMockEKSAPI(mockControl)
+
+			scheme := runtime.NewScheme()
+			g.Expect(infrav1.AddToScheme(scheme)).To(Succeed())
+			g.Expect(ekscontrolplanev1.AddToScheme(scheme)).To(Succeed())
+			controlPlane := &ekscontrolplanev1.AWSManagedControlPlane{
+				Spec: ekscontrolplanev1.AWSManagedControlPlaneSpec{Version: tc.version},
+			}
+			originalVersion := aws.ToString(tc.version)
+			controlPlaneScope, err := scope.NewManagedControlPlaneScope(scope.ManagedControlPlaneScopeParams{
+				Client:       fake.NewClientBuilder().WithScheme(scheme).Build(),
+				Cluster:      &clusterv1.Cluster{},
+				ControlPlane: controlPlane,
+			})
+			g.Expect(err).NotTo(HaveOccurred())
+			s := NewService(controlPlaneScope)
+			s.EKSClient = eksMock
+
+			if !tc.wantErr {
+				eksMock.EXPECT().DescribeAddonVersions(gomock.Any(), &eks.DescribeAddonVersionsInput{
+					KubernetesVersion: tc.expected,
+				}).Return(&eks.DescribeAddonVersionsOutput{Addons: []ekstypes.AddonInfo{{
+					AddonName: aws.String("coredns"),
+					AddonVersions: []ekstypes.AddonVersionInfo{{
+						AddonVersion: aws.String("v1.13.2-eksbuild.82"),
+					}},
+				}}}, nil)
+			}
+			addons := []*eksaddons.EKSAddon{{Name: aws.String("coredns"), Version: aws.String("latest")}}
+			result, err := s.updateAddonTagsWithLatestVersion(context.Background(), addons)
+			g.Expect(controlPlane.Spec.Version).To(BeIdenticalTo(tc.version))
+			g.Expect(aws.ToString(controlPlane.Spec.Version)).To(Equal(originalVersion))
+			if tc.wantErr {
+				g.Expect(err).To(MatchError(ContainSubstring("parsing EKS version for addon lookup")))
+				g.Expect(result).To(BeNil())
+				return
+			}
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(result).To(HaveLen(1))
+			g.Expect(aws.ToString(result[0].Version)).To(Equal("v1.13.2-eksbuild.82"))
+		})
+	}
+}

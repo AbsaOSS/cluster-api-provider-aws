@@ -258,8 +258,13 @@ func convertConfiguration(configuration string) *string {
 func (s *Service) updateAddonTagsWithLatestVersion(ctx context.Context, addons []*eksaddons.EKSAddon) ([]*eksaddons.EKSAddon, error) {
 	s.Debug("Updating addon tags with the latest available version")
 
-	input := &eks.DescribeAddonVersionsInput{
-		KubernetesVersion: s.scope.ControlPlane.Spec.Version,
+	input := &eks.DescribeAddonVersionsInput{}
+	if s.scope.ControlPlane.Spec.Version != nil {
+		version, err := parseEKSVersion(*s.scope.ControlPlane.Spec.Version)
+		if err != nil {
+			return nil, fmt.Errorf("parsing EKS version for addon lookup: %w", err)
+		}
+		input.KubernetesVersion = aws.String(versionToEKS(version))
 	}
 
 	output, err := s.EKSClient.DescribeAddonVersions(ctx, input)
