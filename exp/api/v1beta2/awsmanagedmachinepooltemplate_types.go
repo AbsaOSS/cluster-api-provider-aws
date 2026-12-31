@@ -32,7 +32,7 @@ type AWSManagedMachinePoolTemplate struct {
 	Spec AWSManagedMachinePoolTemplateSpec `json:"spec,omitempty"`
 }
 
-//type AWSManagedMachinePoolTemplateResource struct {
+// type AWSManagedMachinePoolTemplateResource struct {
 //	Spec AWSManagedMachinePoolSpec `json:"spec"`
 //}
 

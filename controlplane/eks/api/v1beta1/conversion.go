@@ -84,6 +84,14 @@ func (r *AWSManagedControlPlane) ConvertTo(dstRaw conversion.Hub) error {
 			if err := Convert_v1beta1_Addon_To_v1beta2_Addon(&addon, &convertedAddon, nil); err != nil {
 				return err
 			}
+			if restored.Spec.Addons != nil {
+				for _, restoredAddon := range *restored.Spec.Addons {
+					if restoredAddon.Name == addon.Name {
+						convertedAddon.UpdatePolicy = restoredAddon.UpdatePolicy
+						break
+					}
+				}
+			}
 			addons = append(addons, convertedAddon)
 		}
 		dst.Spec.Addons = &addons
@@ -232,6 +240,41 @@ func (r *AWSManagedControlPlaneList) ConvertFrom(srcRaw conversion.Hub) error {
 
 func Convert_v1beta1_AWSManagedControlPlaneSpec_To_v1beta2_AWSManagedControlPlaneSpec(in *AWSManagedControlPlaneSpec, out *ekscontrolplanev1.AWSManagedControlPlaneSpec, s apiconversion.Scope) error {
 	return autoConvert_v1beta1_AWSManagedControlPlaneSpec_To_v1beta2_AWSManagedControlPlaneSpec(in, out, s)
+}
+
+// Convert_v1beta2_Addon_To_v1beta1_Addon converts an addon; UpdatePolicy is preserved in the control-plane conversion annotation.
+func Convert_v1beta2_Addon_To_v1beta1_Addon(in *ekscontrolplanev1.Addon, out *Addon, s apiconversion.Scope) error {
+	return autoConvert_v1beta2_Addon_To_v1beta1_Addon(in, out, s)
+}
+
+// Convert_Slice_v1beta1_Addon_To_Slice_v1beta2_Addon converts an addon slice.
+func Convert_Slice_v1beta1_Addon_To_Slice_v1beta2_Addon(in *[]Addon, out *[]ekscontrolplanev1.Addon, s apiconversion.Scope) error {
+	if *in == nil {
+		*out = nil
+		return nil
+	}
+	*out = make([]ekscontrolplanev1.Addon, len(*in))
+	for i := range *in {
+		if err := Convert_v1beta1_Addon_To_v1beta2_Addon(&(*in)[i], &(*out)[i], s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Convert_Slice_v1beta2_Addon_To_Slice_v1beta1_Addon converts an addon slice.
+func Convert_Slice_v1beta2_Addon_To_Slice_v1beta1_Addon(in *[]ekscontrolplanev1.Addon, out *[]Addon, s apiconversion.Scope) error {
+	if *in == nil {
+		*out = nil
+		return nil
+	}
+	*out = make([]Addon, len(*in))
+	for i := range *in {
+		if err := Convert_v1beta2_Addon_To_v1beta1_Addon(&(*in)[i], &(*out)[i], s); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func Convert_v1beta2_VpcCni_To_v1beta1_VpcCni(in *ekscontrolplanev1.VpcCni, out *VpcCni, s apiconversion.Scope) error {

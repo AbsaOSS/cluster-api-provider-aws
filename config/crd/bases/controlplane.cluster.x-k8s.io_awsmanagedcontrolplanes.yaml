@@ -2475,8 +2475,26 @@ spec:
                       description: ServiceAccountRoleArn is the ARN of an IAM role
                         to bind to the addons service account
                       type: string
+                    updatePolicy:
+                      default: never
+                      description: |-
+                        UpdatePolicy determines the behavior on subsequent reconcilies when
+                        the addon version is `default` or `latest`.
+                        `ifAvailable` will update the addon to the newest default or latest
+                        version, if it has changed since the last reconciliation.
+                        `never` will not update the addon version after the initial
+                        installation, even if the default or latest version changes.
+                      enum:
+                      - ifAvailable
+                      - never
+                      type: string
                     version:
-                      description: Version is the version of the addon to use
+                      description: |-
+                        Version is the version of the addon to use.
+                        Use `default` to use the current default version for the
+                        cluster's Kubernetes version.
+                        Use `latest` to use the latest version for the cluster's
+                        Kubernetes version (which may be newer than the default.)
                       type: string
                   required:
                   - name

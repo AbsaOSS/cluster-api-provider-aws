@@ -53,3 +53,22 @@ func TestFuzzyConversion(t *testing.T) {
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))
 }
+
+func TestAddonUpdatePolicyRoundTrip(t *testing.T) {
+	g := NewWithT(t)
+	addons := []v1beta2.Addon{
+		{Name: "coredns", Version: "latest", UpdatePolicy: "never"},
+		{Name: "vpc-cni", Version: "latest", UpdatePolicy: "ifAvailable"},
+	}
+	original := &v1beta2.AWSManagedControlPlane{
+		Spec: v1beta2.AWSManagedControlPlaneSpec{Addons: &addons},
+	}
+	spoke := &AWSManagedControlPlane{}
+	g.Expect(spoke.ConvertFrom(original)).To(Succeed())
+	g.Expect(spoke.Spec.Addons).NotTo(BeNil())
+	(*spoke.Spec.Addons)[0], (*spoke.Spec.Addons)[1] = (*spoke.Spec.Addons)[1], (*spoke.Spec.Addons)[0]
+	restored := &v1beta2.AWSManagedControlPlane{}
+	g.Expect(spoke.ConvertTo(restored)).To(Succeed())
+	g.Expect(restored.Spec.Addons).NotTo(BeNil())
+	g.Expect(*restored.Spec.Addons).To(Equal([]v1beta2.Addon{addons[1], addons[0]}))
+}
