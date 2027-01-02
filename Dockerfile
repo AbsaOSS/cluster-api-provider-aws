@@ -16,7 +16,7 @@
 
 # Build the manager binary
 ARG builder_image
-FROM ${builder_image} as toolchain
+FROM --platform=$BUILDPLATFORM ${builder_image} as toolchain
 
 # Run this with docker build --build_arg $(go env GOPROXY) to override the goproxy
 ARG goproxy=https://proxy.golang.org
@@ -39,7 +39,8 @@ COPY ./ ./
 
 # Build
 ARG package=.
-ARG ARCH
+ARG TARGETARCH
+ARG ARCH=${TARGETARCH}
 ARG LDFLAGS
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
